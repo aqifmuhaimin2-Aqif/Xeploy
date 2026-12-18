@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#08090c">
+  <title>AqifX Deploy</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#08090c;color:#f5f5f5;font:15px system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:20px}
+    .app{width:min(100%,480px);background:#111318;border:1px solid #292d36;border-radius:22px;padding:24px;box-shadow:0 20px 70px #0008}
+    .brand{font-size:12px;letter-spacing:2px;color:#9ca3af;font-weight:700}.brand b{color:white}
+    h1{font-size:28px;margin:10px 0 6px}.sub{color:#9ca3af;margin:0 0 24px;line-height:1.5}
+    label{display:block;font-size:13px;color:#c7cad1;margin:17px 0 8px}
+    input{width:100%;background:#090a0d;color:white;border:1px solid #343944;border-radius:11px;padding:13px;font:inherit;outline:none}
+    input:focus{border-color:#a3a3a3}.hint{font-size:12px;color:#858b98;margin-top:7px}
+    button{width:100%;border:0;border-radius:11px;padding:14px;margin-top:20px;background:#f4f4f5;color:#111;font-weight:750;font-size:15px}
+    button:disabled{opacity:.5}#status{margin-top:16px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+    .result{display:none;margin-top:14px;padding:14px;border:1px solid #343944;border-radius:12px;background:#0b0d11}
+    .result a{color:#a7f3d0;overflow-wrap:anywhere}.copy{margin-top:10px;background:#242832;color:white}
+    .foot{margin-top:20px;color:#737987;font-size:11px;line-height:1.5}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="brand">AQIFX <b>DEPLOY</b></div>
+    <h1>Publish your HTML.</h1>
+    <p class="sub">Upload one HTML file and publish it at your own named URL.</p>
+
+    <form id="deployForm">
+      <label for="file">HTML file</label>
+      <input id="file" type="file" accept=".html,.htm,text/html" required>
+
+      <label for="slug">Website name</label>
+      <input id="slug" type="text" placeholder="my-game" maxlength="40" required>
+      <div class="hint">URL example: your-site.netlify.app/my-game</div>
+
+      <label for="password">Deploy password</label>
+      <input id="password" type="password" placeholder="Enter your private deploy password" required>
+
+      <button id="deployBtn" type="submit">Deploy website</button>
+    </form>
+
+    <div id="status" role="status"></div>
+    <section class="result" id="result">
+      <div>Website published:</div>
+      <a id="siteLink" target="_blank" rel="noopener"></a>
+      <button class="copy" id="copyBtn" type="button">Copy link</button>
+    </section>
+    <div class="foot">Only upload HTML files you trust. Anyone with a published link can view that page. Keep your deploy password private.</div>
+  </main>
+
+<script>
+const form = document.querySelector("#deployForm");
+const statusBox = document.querySelector("#status");
+const button = document.querySelector("#deployBtn");
+const result = document.querySelector("#result");
+const link = document.querySelector("#siteLink");
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const file = document.querySelector("#file").files[0];
+  const slug = document.querySelector("#slug").value.trim().toLowerCase();
+  const password = document.querySelector("#password").value;
+
+  if (!file) return;
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(slug)) {
+    statusBox.textContent = "Use only a-z, 0-9 and hyphens. Do not start or end with a hyphen.";
+    return;
+  }
+  if (!/\.(html|htm)$/i.test(file.name)) {
+    statusBox.textContent = "Please select an .html file.";
+    return;
+  }
+  if (file.size > 400 * 1024) {
+    statusBox.textContent = "File is too large. Maximum size is 400 KB for this starter version.";
+    return;
+  }
+
+  button.disabled = true;
+  result.style.display = "none";
+  statusBox.textContent = "Uploading and publishing…";
+
+  try {
+    const html = await file.text();
+    const response = await fetch("/api/deploy", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({slug, html, password})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Deployment failed.");
+
+    link.href = data.url;
+    link.textContent = data.url;
+    result.style.display = "block";
+    statusBox.textContent = data.updated
+      ? "Website updated successfully."
+      : "Website deployed successfully.";
+  } catch (error) {
+    statusBox.textContent = error.message || "Something went wrong.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#copyBtn").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(link.href);
+  document.querySelector("#copyBtn").textContent = "Copied!";
+});
+</script>
+</body>
+</html>
